@@ -1,0 +1,500 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Budgeting AI</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #0f172a;
+            color: #f8fafc;
+            font-family: Arial, sans-serif;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+        }
+
+        h1 {
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            color: #94a3b8;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 30px 0;
+        }
+
+        .card {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 14px;
+        }
+
+        .card span {
+            color: #94a3b8;
+        }
+
+        .income {
+            color: #4ade80;
+        }
+
+        .expense {
+            color: #f87171;
+        }
+
+        .chat {
+            background: #1e293b;
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        #messages {
+            height: 340px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+
+        .message {
+            padding: 14px;
+            border-radius: 12px;
+            margin: 12px 0;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .assistant {
+            background: #334155;
+            margin-right: 35px;
+        }
+
+        .user {
+            background: #2563eb;
+            margin-left: 35px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            flex: 1;
+            min-width: 0;
+            padding: 14px;
+            border-radius: 10px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: white;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        .recording {
+            background: #dc2626;
+        }
+
+        #status {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Budgeting AI</h1>
+
+    <p class="subtitle">
+        Seu assistente financeiro inteligente
+    </p>
+
+    <div class="cards">
+
+        <div class="card">
+            <span>Saldo atual</span>
+            <h2 id="balance">R$ 0,00</h2>
+        </div>
+
+        <div class="card">
+            <span>Receitas</span>
+            <h2 id="income" class="income">
+                R$ 0,00
+            </h2>
+        </div>
+
+        <div class="card">
+            <span>Despesas</span>
+            <h2 id="expense" class="expense">
+                R$ 0,00
+            </h2>
+        </div>
+
+    </div>
+
+    <div class="chat">
+
+        <div id="messages">
+            <div class="message assistant">
+                Olá! Sou seu assistente financeiro.
+                Como posso ajudar?
+            </div>
+        </div>
+
+        <div class="controls">
+
+            <input id="message"
+                   placeholder="Digite sua mensagem...">
+
+            <button id="sendButton"
+                    onclick="sendMessage()">
+                Enviar
+            </button>
+
+            <button id="micButton"
+                    onclick="toggleRecording()">
+                🎙️
+            </button>
+
+        </div>
+
+        <p id="status">Pronto para conversar</p>
+
+        <label>
+            <input type="checkbox" id="voiceEnabled"
+                   checked>
+            Responder por voz
+        </label>
+
+    </div>
+
+</div>
+
+<script>
+
+    const messages =
+        document.getElementById("messages");
+
+    const input =
+        document.getElementById("message");
+
+    const status =
+        document.getElementById("status");
+
+    const micButton =
+        document.getElementById("micButton");
+
+    const sendButton =
+        document.getElementById("sendButton");
+
+    let recorder;
+    let chunks = [];
+    let stream;
+    let busy = false;
+
+    function currency(value) {
+        return Number(value).toLocaleString("pt-BR", {
+            style: "currency",
+            currency: "BRL"
+        });
+    }
+
+    async function updateSummary() {
+
+        const response = await fetch(
+            "/api/transactions/summary"
+        );
+
+        if (!response.ok) {
+            throw new Error("Falha ao consultar resumo");
+        }
+
+        const data = await response.json();
+
+        document.getElementById("balance")
+            .textContent = currency(data.balance);
+
+        document.getElementById("income")
+            .textContent = currency(data.totalIncome);
+
+        document.getElementById("expense")
+            .textContent = currency(data.totalExpense);
+    }
+
+    function addMessage(text, role) {
+
+        const div = document.createElement("div");
+
+        div.className = "message " + role;
+
+        div.textContent = text;
+
+        messages.appendChild(div);
+
+        messages.scrollTop = messages.scrollHeight;
+    }
+
+    function speak(text) {
+
+        if (!document.getElementById(
+            "voiceEnabled").checked) return;
+
+        if (!("speechSynthesis" in window)) return;
+
+        speechSynthesis.cancel();
+
+        const speech = new SpeechSynthesisUtterance(
+            text.replace(/[*#_`]/g, "")
+        );
+
+        speech.lang = "pt-BR";
+        speech.rate = 1;
+
+        speechSynthesis.speak(speech);
+    }
+
+    function setBusy(value) {
+
+        busy = value;
+
+        sendButton.disabled = value;
+        micButton.disabled = value;
+    }
+
+    async function sendMessage() {
+
+        if (busy || recorder?.state === "recording")
+            return;
+
+        const message = input.value.trim();
+
+        if (!message) return;
+
+        addMessage(message, "user");
+
+        input.value = "";
+
+        setBusy(true);
+
+        status.textContent = "IA pensando...";
+
+        try {
+
+            const response = await fetch("/api/ai/chat", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ message })
+            });
+
+            if (!response.ok) {
+                throw new Error("Falha na resposta");
+            }
+
+            const data = await response.json();
+
+            addMessage(data.response, "assistant");
+
+            speak(data.response);
+
+        } catch (error) {
+
+            addMessage(
+                "Não foi possível concluir a solicitação. " +
+                "Confira suas transações antes de tentar novamente.",
+                "assistant"
+            );
+
+        } finally {
+
+            try {
+                await updateSummary();
+            } catch (error) {
+                console.error(error);
+            }
+
+            setBusy(false);
+
+            status.textContent = "Pronto para conversar";
+        }
+    }
+
+    async function toggleRecording() {
+
+        if (busy) return;
+
+        if (recorder?.state === "recording") {
+
+            recorder.stop();
+
+            micButton.classList.remove("recording");
+
+            micButton.textContent = "🎙️";
+
+            return;
+        }
+
+        try {
+
+            if ("speechSynthesis" in window) {
+                speechSynthesis.cancel();
+            }
+
+            stream = await navigator.mediaDevices
+                .getUserMedia({ audio: true });
+
+            recorder = new MediaRecorder(stream);
+
+            chunks = [];
+
+            recorder.ondataavailable = event => {
+
+                if (event.data.size > 0) {
+                    chunks.push(event.data);
+                }
+            };
+
+            recorder.onstop = async () => {
+
+                const mimeType =
+                    recorder.mimeType || "audio/webm";
+
+                const extension =
+                    mimeType.includes("mp4") ? "mp4" :
+                        mimeType.includes("ogg") ? "ogg" :
+                            "webm";
+
+                const audio = new Blob(chunks, {
+                    type: mimeType
+                });
+
+                stream.getTracks().forEach(
+                    track => track.stop()
+                );
+
+                await sendAudio(audio, extension);
+            };
+
+            recorder.start();
+
+            micButton.classList.add("recording");
+
+            micButton.textContent = "⏹";
+
+            sendButton.disabled = true;
+
+            status.textContent = "Gravando...";
+
+        } catch (error) {
+
+            stream?.getTracks().forEach(
+                track => track.stop()
+            );
+
+            status.textContent =
+                "Não foi possível acessar o microfone.";
+        }
+    }
+
+    async function sendAudio(audio, extension) {
+
+        setBusy(true);
+
+        status.textContent =
+            "Transcrevendo e processando áudio...";
+
+        const formData = new FormData();
+
+        formData.append(
+            "audio", audio, "gravacao." + extension
+        );
+
+        try {
+
+            const response = await fetch("/api/voice", {
+                method: "POST",
+                body: formData
+            });
+
+            if (!response.ok) {
+                throw new Error("Falha no áudio");
+            }
+
+            const data = await response.json();
+
+            addMessage(data.transcription, "user");
+
+            addMessage(data.response, "assistant");
+
+            speak(data.response);
+
+        } catch (error) {
+
+            addMessage(
+                "Erro ao processar o áudio. " +
+                "Confira suas transações antes de tentar novamente.",
+                "assistant"
+            );
+
+        } finally {
+
+            try {
+                await updateSummary();
+            } catch (error) {
+                console.error(error);
+            }
+
+            setBusy(false);
+
+            status.textContent = "Pronto para conversar";
+        }
+    }
+
+    input.addEventListener("keydown", event => {
+
+        if (event.key === "Enter") {
+            sendMessage();
+        }
+    });
+
+    updateSummary().catch(console.error);
+
+</script>
+
+</body>
+</html>

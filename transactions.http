@@ -1,0 +1,31 @@
+### Verificar se a API está online
+GET http://localhost:8080/api/status
+
+### Cadastrar uma transação
+POST http://localhost:8080/api/transactions
+Content-Type: application/json
+
+{
+  "description": "Mercado",
+  "amount": 150.50,
+  "date": "2026-12-14"
+}
+
+### Cadastrar outra transação
+POST http://localhost:8080/api/transactions
+Content-Type: application/json
+
+{
+  "description": "Salário",
+  "amount": 3500.00,
+  "date": "2026-12-14"
+}
+
+### Listar todas as transações
+GET http://localhost:8080/api/transactions
+
+### Buscar transação pelo ID
+GET http://localhost:8080/api/transactions/1
+
+### Excluir transação pelo ID
+DELETE http://localhost:8080/api/transactions/1

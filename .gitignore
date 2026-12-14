@@ -1,0 +1,41 @@
+HELP.md
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### IntelliJ ###
+.idea/
+*.iml
+out/
+
+### Eclipse / VS Code ###
+.classpath
+.project
+.settings/
+.vscode/
+
+### Secrets ###
+.env
+.env.*
+!.env.example
+
+# Variaveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Banco de dados local
+data/
+*.mv.db
+*.trace.db
+
+# IntelliJ
+.idea/
+*.iml
+
+# Maven
+target/
+
+# Logs
+*.log
